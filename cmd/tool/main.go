@@ -5,10 +5,10 @@ import (
 	"log"
 	"os"
 
-	"github.com/username/password-security-tool/pkg/auditor"
-	"github.com/username/password-security-tool/pkg/dictionary"
-	"github.com/username/password-security-tool/pkg/entropy"
-	"github.com/username/password-security-tool/pkg/report"
+	"github.com/Utkarsh932006/password-security-tool/pkg/auditor"
+	"github.com/Utkarsh932006/password-security-tool/pkg/dictionary"
+	"github.com/Utkarsh932006/password-security-tool/pkg/entropy"
+	"github.com/Utkarsh932006/password-security-tool/pkg/report"
 )
 
 const dictionaryFile = "common-passwords.txt"
