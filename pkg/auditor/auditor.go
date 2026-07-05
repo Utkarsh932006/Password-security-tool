@@ -3,10 +3,11 @@ package auditor
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 func CheckLength(password string, minLength int) bool {
-	return len(password) >= minLength
+	return utf8.RuneCountInString(password) >= minLength
 }
 
 func CheckComplexity(password string) (bool, bool, bool, bool) {
