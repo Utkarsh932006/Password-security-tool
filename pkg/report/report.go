@@ -1,31 +1,30 @@
 package report
 
-import "encoding/json"
+import (
+	"encoding/json"
 
-type ComplexityResult struct {
-	HasUppercase bool `json:"has_uppercase"`
-	HasLowercase bool `json:"has_lowercase"`
-	HasNumber    bool `json:"has_number"`
-	HasSymbol    bool `json:"has_symbol"`
-}
+	"github.com/Utkarsh932006/password-security-tool/pkg/auditor"
+)
 
 type AuditResult struct {
-	Password          string           `json:"-"`
-	Entropy           float64          `json:"entropy"`
-	LengthOK          bool             `json:"length_ok"`
-	Complexity        ComplexityResult `json:"complexity"`
-	FoundInDictionary bool             `json:"found_in_dictionary"`
-	CommonPattern     bool             `json:"common_pattern"`
+	Password          string                  `json:"-"`
+	Entropy           float64                 `json:"entropy"`
+	LengthOK          bool                    `json:"length_ok"`
+	Complexity        auditor.ComplexityResult `json:"complexity"`
+	FoundInDictionary bool                    `json:"found_in_dictionary"`
+	CommonPattern     bool                    `json:"common_pattern"`
+	Patterns          []auditor.PatternMatch  `json:"patterns,omitempty"`
 }
 
-func Generate(password string, entropy float64, lengthOK bool, complexity ComplexityResult, dictMatch, commonPattern bool) *AuditResult {
+func Generate(password string, entropy float64, lengthOK bool, complexity auditor.ComplexityResult, dictMatch bool, patterns []auditor.PatternMatch) *AuditResult {
 	return &AuditResult{
 		Password:          password,
 		Entropy:           entropy,
 		LengthOK:          lengthOK,
 		Complexity:        complexity,
 		FoundInDictionary: dictMatch,
-		CommonPattern:     commonPattern,
+		CommonPattern:     len(patterns) > 0,
+		Patterns:          patterns,
 	}
 }
 

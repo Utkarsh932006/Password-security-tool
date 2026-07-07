@@ -11,7 +11,6 @@ import (
 	"github.com/Utkarsh932006/password-security-tool/pkg/report"
 )
 
-const dictionaryFile = "common-passwords.txt"
 const minLength = 8
 
 func main() {
@@ -22,22 +21,11 @@ func main() {
 
 	entropyValue := entropy.Calculate(password)
 	lengthOK := auditor.CheckLength(password, minLength)
-	hasUpper, hasLower, hasNumber, hasSymbol := auditor.CheckComplexity(password)
-	commonPattern := auditor.CheckCommonPatterns(password)
+	complexity := auditor.CheckComplexity(password)
+	patterns := auditor.CheckCommonPatterns(password)
+	dictMatch := dictionary.Check(password)
 
-	dictMatch, err := dictionary.Check(password, dictionaryFile)
-	if err != nil {
-		log.Printf("Warning: Could not check dictionary: %v", err)
-	}
-
-	complexity := report.ComplexityResult{
-		HasUppercase: hasUpper,
-		HasLowercase: hasLower,
-		HasNumber:    hasNumber,
-		HasSymbol:    hasSymbol,
-	}
-
-	finalReport := report.Generate(password, entropyValue, lengthOK, complexity, dictMatch, commonPattern)
+	finalReport := report.Generate(password, entropyValue, lengthOK, complexity, dictMatch, patterns)
 
 	jsonOutput, err := finalReport.ToJSON()
 	if err != nil {

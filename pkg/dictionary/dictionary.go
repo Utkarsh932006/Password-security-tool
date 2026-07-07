@@ -1,27 +1,26 @@
 package dictionary
 
 import (
-	"bufio"
-	"os"
+	_ "embed"
+	"strings"
 )
 
-func Check(password, filePath string) (bool, error) {
-	file, err := os.Open(filePath)
-	if err != nil {
-		return false, err
-	}
-	defer file.Close()
+//go:embed common-passwords.txt
+var dictContent string
 
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		if scanner.Text() == password {
-			return true, nil
+var dict map[string]struct{}
+
+func init() {
+	dict = make(map[string]struct{})
+	for _, line := range strings.Split(dictContent, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			dict[line] = struct{}{}
 		}
 	}
+}
 
-	if err := scanner.Err(); err != nil {
-		return false, err
-	}
-
-	return false, nil
+func Check(password string) bool {
+	_, ok := dict[password]
+	return ok
 }
