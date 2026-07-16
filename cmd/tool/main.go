@@ -1,48 +1,87 @@
 package main
 
 import (
+	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"strings"
+
+	"golang.org/x/term"
 
 	"github.com/Utkarsh932006/password-security-tool/pkg/auditor"
+	"github.com/Utkarsh932006/password-security-tool/pkg/breach"
 	"github.com/Utkarsh932006/password-security-tool/pkg/dictionary"
 	"github.com/Utkarsh932006/password-security-tool/pkg/entropy"
 	"github.com/Utkarsh932006/password-security-tool/pkg/report"
 )
 
-const dictionaryFile = "common-passwords.txt"
-const minLength = 8
-
 func main() {
-	if len(os.Args) < 2 {
-		log.Fatalf("Usage: go run %s/cmd/tool/main.go <password>", "password-security-tool")
-	}
-	password := os.Args[1]
+	minLength := flag.Int("min-length", 8, "minimum password length")
+	outputFmt := flag.String("output", "text", "output format: text or json")
+	noBreach := flag.Bool("no-breach", false, "skip breach check")
+	flag.Parse()
 
-	entropyValue := entropy.Calculate(password)
-	lengthOK := auditor.CheckLength(password, minLength)
-	hasUpper, hasLower, hasNumber, hasSymbol := auditor.CheckComplexity(password)
-	commonPattern := auditor.CheckCommonPatterns(password)
-
-	dictMatch, err := dictionary.Check(password, dictionaryFile)
-	if err != nil {
-		log.Printf("Warning: Could not check dictionary: %v", err)
-	}
-
-	complexity := report.ComplexityResult{
-		HasUppercase: hasUpper,
-		HasLowercase: hasLower,
-		HasNumber:    hasNumber,
-		HasSymbol:    hasSymbol,
-	}
-
-	finalReport := report.Generate(password, entropyValue, lengthOK, complexity, dictMatch, commonPattern)
-
-	jsonOutput, err := finalReport.ToJSON()
-	if err != nil {
-		log.Fatalf("Failed to generate JSON report: %v", err)
+	var password string
+	if flag.NArg() >= 1 {
+		password = flag.Arg(0)
+	} else if term.IsTerminal(int(os.Stdin.Fd())) {
+		fmt.Print("Enter password: ")
+		bytePW, err := term.ReadPassword(int(os.Stdin.Fd()))
+		if err != nil {
+			log.Fatalf("Failed to read password: %v", err)
+		}
+		password = string(bytePW)
+		fmt.Println()
+	} else {
+		data, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			log.Fatalf("Failed to read password from stdin: %v", err)
+		}
+		password = strings.TrimRight(string(data), "\n\r")
 	}
 
-	fmt.Println(string(jsonOutput))
+	lengthOK := auditor.CheckLength(password, *minLength)
+	complexity := auditor.CheckComplexity(password)
+	patterns := auditor.CheckCommonPatterns(password)
+	dictMatch := dictionary.Check(password)
+
+	var (
+		pwned       bool
+		breachCount int
+		skipped     bool
+		breachErr   string
+	)
+
+	if *noBreach {
+		skipped = true
+	} else {
+		count, isPwned, err := breach.Check(password)
+		if err != nil {
+			skipped = true
+			breachErr = err.Error()
+		} else {
+			pwned = isPwned
+			breachCount = count
+		}
+	}
+
+	shannonEntropy := entropy.Calculate(password)
+	hybridEntropy := entropy.CalculateHybrid(password, patterns)
+	strength := entropy.Classify(hybridEntropy)
+	suggestions := auditor.GenerateSuggestions(password, lengthOK, *minLength, complexity, patterns, dictMatch, hybridEntropy, pwned)
+
+	finalReport := report.Generate(password, shannonEntropy, hybridEntropy, string(strength), lengthOK, complexity, dictMatch, patterns, pwned, breachCount, skipped, breachErr, suggestions)
+
+	switch *outputFmt {
+	case "json":
+		jsonOutput, err := finalReport.ToJSON()
+		if err != nil {
+			log.Fatalf("Failed to generate JSON report: %v", err)
+		}
+		fmt.Println(string(jsonOutput))
+	default:
+		fmt.Print(finalReport.ToText(*minLength))
+	}
 }
