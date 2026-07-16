@@ -11,6 +11,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Utkarsh932006/password-security-tool/pkg/auditor"
+	"github.com/Utkarsh932006/password-security-tool/pkg/breach"
 	"github.com/Utkarsh932006/password-security-tool/pkg/dictionary"
 	"github.com/Utkarsh932006/password-security-tool/pkg/entropy"
 	"github.com/Utkarsh932006/password-security-tool/pkg/report"
@@ -19,7 +20,7 @@ import (
 func main() {
 	minLength := flag.Int("min-length", 8, "minimum password length")
 	outputFmt := flag.String("output", "text", "output format: text or json")
-	flag.Bool("no-breach", false, "skip breach check (not yet implemented)")
+	noBreach := flag.Bool("no-breach", false, "skip breach check")
 	flag.Parse()
 
 	var password string
@@ -46,12 +47,32 @@ func main() {
 	patterns := auditor.CheckCommonPatterns(password)
 	dictMatch := dictionary.Check(password)
 
+	var (
+		pwned       bool
+		breachCount int
+		skipped     bool
+		breachErr   string
+	)
+
+	if *noBreach {
+		skipped = true
+	} else {
+		count, isPwned, err := breach.Check(password)
+		if err != nil {
+			skipped = true
+			breachErr = err.Error()
+		} else {
+			pwned = isPwned
+			breachCount = count
+		}
+	}
+
 	shannonEntropy := entropy.Calculate(password)
 	hybridEntropy := entropy.CalculateHybrid(password, patterns)
 	strength := entropy.Classify(hybridEntropy)
-	suggestions := auditor.GenerateSuggestions(password, lengthOK, *minLength, complexity, patterns, dictMatch, hybridEntropy)
+	suggestions := auditor.GenerateSuggestions(password, lengthOK, *minLength, complexity, patterns, dictMatch, hybridEntropy, pwned)
 
-	finalReport := report.Generate(password, shannonEntropy, hybridEntropy, string(strength), lengthOK, complexity, dictMatch, patterns, suggestions)
+	finalReport := report.Generate(password, shannonEntropy, hybridEntropy, string(strength), lengthOK, complexity, dictMatch, patterns, pwned, breachCount, skipped, breachErr, suggestions)
 
 	switch *outputFmt {
 	case "json":

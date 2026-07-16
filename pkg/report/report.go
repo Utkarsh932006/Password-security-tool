@@ -10,30 +10,38 @@ import (
 )
 
 type AuditResult struct {
-	Password          string                  `json:"-"`
-	ShannonEntropy    float64                 `json:"shannon_entropy"`
-	HybridEntropy     float64                 `json:"hybrid_entropy"`
-	Strength          string                  `json:"strength"`
-	LengthOK          bool                    `json:"length_ok"`
-	Complexity        auditor.ComplexityResult `json:"complexity"`
-	FoundInDictionary bool                    `json:"found_in_dictionary"`
-	CommonPattern     bool                    `json:"common_pattern"`
-	Patterns          []auditor.PatternMatch  `json:"patterns,omitempty"`
-	Suggestions       []string                `json:"suggestions,omitempty"`
+	Password           string                   `json:"-"`
+	ShannonEntropy     float64                  `json:"shannon_entropy"`
+	HybridEntropy      float64                  `json:"hybrid_entropy"`
+	Strength           string                   `json:"strength"`
+	LengthOK           bool                     `json:"length_ok"`
+	Complexity         auditor.ComplexityResult `json:"complexity"`
+	FoundInDictionary  bool                     `json:"found_in_dictionary"`
+	CommonPattern      bool                     `json:"common_pattern"`
+	Patterns           []auditor.PatternMatch   `json:"patterns,omitempty"`
+	Pwned              bool                     `json:"pwned"`
+	BreachCount        int                      `json:"breach_count"`
+	BreachCheckSkipped bool                     `json:"breach_check_skipped"`
+	BreachError        string                   `json:"breach_error,omitempty"`
+	Suggestions        []string                 `json:"suggestions,omitempty"`
 }
 
-func Generate(password string, shannonEntropy, hybridEntropy float64, strength string, lengthOK bool, complexity auditor.ComplexityResult, dictMatch bool, patterns []auditor.PatternMatch, suggestions []string) *AuditResult {
+func Generate(password string, shannonEntropy, hybridEntropy float64, strength string, lengthOK bool, complexity auditor.ComplexityResult, dictMatch bool, patterns []auditor.PatternMatch, pwned bool, breachCount int, skipped bool, breachErr string, suggestions []string) *AuditResult {
 	return &AuditResult{
-		Password:          password,
-		ShannonEntropy:    shannonEntropy,
-		HybridEntropy:     hybridEntropy,
-		Strength:          strength,
-		LengthOK:          lengthOK,
-		Complexity:        complexity,
-		FoundInDictionary: dictMatch,
-		CommonPattern:     len(patterns) > 0,
-		Patterns:          patterns,
-		Suggestions:       suggestions,
+		Password:           password,
+		ShannonEntropy:     shannonEntropy,
+		HybridEntropy:      hybridEntropy,
+		Strength:           strength,
+		LengthOK:           lengthOK,
+		Complexity:         complexity,
+		FoundInDictionary:  dictMatch,
+		CommonPattern:      len(patterns) > 0,
+		Patterns:           patterns,
+		Pwned:              pwned,
+		BreachCount:        breachCount,
+		BreachCheckSkipped: skipped,
+		BreachError:        breachErr,
+		Suggestions:        suggestions,
 	}
 }
 
@@ -66,6 +74,21 @@ func (r *AuditResult) ToText(minLength int) string {
 		dictOK = checkmark(false)
 	}
 	fmt.Fprintf(&b, "  Found in dictionary:  %s  %s\n\n", dictStatus, dictOK)
+
+	breachStatus := "Safe"
+	breachOK := checkmark(true)
+	if r.BreachCheckSkipped {
+		breachStatus = "Skipped"
+		breachOK = " "
+		if r.BreachError != "" {
+			breachStatus = fmt.Sprintf("Error (%s)", r.BreachError)
+			breachOK = "⚠"
+		}
+	} else if r.Pwned {
+		breachStatus = fmt.Sprintf("Pwned! Found in %d breaches", r.BreachCount)
+		breachOK = checkmark(false)
+	}
+	fmt.Fprintf(&b, "  Breach status:        %s  %s\n\n", breachStatus, breachOK)
 
 	if len(r.Patterns) > 0 {
 		fmt.Fprintf(&b, "  Patterns detected:\n")

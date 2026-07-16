@@ -18,7 +18,7 @@ func Calculate(s string) float64 {
 	}
 
 	var entropy float64
-	length := float64(len(s))
+	length := float64(utf8.RuneCountInString(s))
 	for _, count := range freq {
 		p := float64(count) / length
 		entropy -= p * math.Log2(p)

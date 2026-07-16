@@ -2,8 +2,12 @@ package auditor
 
 import "fmt"
 
-func GenerateSuggestions(password string, lengthOk bool, minLength int, complexity ComplexityResult, patterns []PatternMatch, dictMatch bool, hybridEntropy float64) []string {
+func GenerateSuggestions(password string, lengthOk bool, minLength int, complexity ComplexityResult, patterns []PatternMatch, dictMatch bool, hybridEntropy float64, pwned bool) []string {
 	var suggestions []string
+
+	if pwned {
+		suggestions = append(suggestions, "This password has been exposed in a data breach — change it immediately!")
+	}
 
 	if !lengthOk {
 		suggestions = append(suggestions, fmt.Sprintf("Make the password at least %d characters long", minLength))
